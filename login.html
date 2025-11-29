@@ -1,0 +1,101 @@
+<body>
+    <h2>Staff Login</h2>
+    <label>
+        Username: <input id="username" type="text">
+    </label>
+    <br>
+    <label>
+        Password: <input id="password" type="password">
+    </label>
+    <br>
+    <br>
+    <button id="login">
+        Submit
+    </button>
+    <a href="index.html"><button id="return">
+        Return
+    </button></a>
+
+    <script>
+        console.clear()
+        const SERVER_URL = 'http://67.180.137.246:3151';
+        function checkForLogIn() {
+            const token = localStorage.getItem('authToken');
+            if (token) {
+            document.body.innerHTML = `<h1>You are logged in.</h1>
+                <a href="index.html"><button>Return</button></a>`;
+            }
+        }
+        checkForLogIn()
+        // After login, store the token
+        async function login(username, password) {
+            const response = await fetch(`${SERVER_URL}/api/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                // Store token in localStorage
+                localStorage.setItem('authToken', data.token);
+                localStorage.setItem('username', data.user.name);
+                localStorage.setItem('isAdmin', data.user.admin);
+                return true;
+            }
+            return false;
+        }
+        
+        // Handle login button click
+        document.getElementById('login').addEventListener('click', async function() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            if (!username || !password) {
+                alert('Please enter both username and password');
+                return;
+            }
+            
+            try {
+                const success = await login(username, password);
+                
+                if (success) {
+                    // Change the entire body HTML on success
+                    document.body.innerHTML = `<h1>You are logged in.</h1>
+                        <a href="index.html"><button>Return</button></a>`;
+                } else {
+                    alert('Invalid username or password');
+                }
+            } catch (error) {
+                console.error('Login error:', error);
+                alert('Could not connect to server. Please try again.');
+            }
+        });
+        
+        // Allow Enter key to submit
+        document.getElementById('password').addEventListener('keypress', function(event) {
+            if (event.key === 'Enter') {
+                document.getElementById('login').click();
+            }
+        });
+        
+        // When making requests, send the token
+        async function makeAuthenticatedRequest() {
+            const token = localStorage.getItem('authToken');
+            
+            const response = await fetch(`${SERVER_URL}/api/admin/data`, {
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+            
+            return await response.json();
+        }
+        
+        // Check if user is admin (client-side)
+        function isUserAdmin() {
+            return localStorage.getItem('isAdmin') === 'true';
+        }
+    </script>
+</body>

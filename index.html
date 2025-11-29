@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>DenisonDash</title>
+    <style>
+        .delete-btn {
+            display: none;
+        }
+        .delete-btn.admin-visible {
+            display: inline-block;
+        }
+        .accept-txt {
+            display: none;
+        }
+        .accept-txt.staff-visible {
+            display: inline-block;
+        }
+        .accept-btn {
+            display: none;
+        }
+        .accept-btn.staff-visible {
+            display: inline-block;
+        }
+        .toggle-order-status {
+            display: none;
+        }
+        .toggle-order-status.staff-visible {
+            display: inline-block;
+        }
+    </style>
+</head>
+<body>
+    <h1>Welcome to Denison Dash!</h1>
+    <a href="orderinstructions.html"><button>See Instructions Here</button></a> 
+    <a href="priceguide.html"><button>See Price Guide Here</button></a> 
+    <a href="TOS.html"><button>Terms of Service</button></a>
+    <a href="menus.html"><button>Menus for Dining Halls, Bandersnatch, Trucha, etc.</button></a>
+    <br><br>
+    <b>By submitting a request you agree to our terms of service. Please see the instructions above for guidelines before submitting your first order.</b> 
+    We are currently in open beta. The purpose of this open beta is to test our site's core functionality, significant changes to the website's visuals are already underway.
+    Please submit any feedback to denisondash@gmail.com.
+    <br><br>
+    <label>
+        Name: <input id="name" type="text">
+    </label>
+    <br>
+    <label>
+        Deliver From: <input id="deliver-from" type="text">
+    </label>
+    <br>
+    <label>
+        Deliver To: <input id="deliver-to" type="text">
+    </label>
+    <br>
+    <label>
+        Additional Information: <input id="additional-info" type="text">
+    </label>
+    <br><br>
+    
+    <button onclick="press2order()" id="request">Submit Request</button>
+    <br><br>
+    <a href="login.html"><button>Staff Log In</button></a>
+    <br><br>
+    
+    <div id="orders-container"></div>
+
+    <script src="https://code.jquery.com/jquery-3.7.1.slim.min.js" integrity="sha256-kmHvs0B+OpCW5GVHUNjv9rOmY0IvSIRcf7zGUDTDQM8=" crossorigin="anonymous"></script>
+    <script>
+        const denisonDashVenmo = "@denisondash";
+        console.clear();
+
+        let totalOrderIndex = parseInt(localStorage.getItem('totalOrderIndex')) || 0;
+        
+        // Store current user - you'll set this when you implement login
+        let currentUser = {
+            loggedIn: true,
+            admin: true
+        };
+        
+        async function retrieveLogin(user, pass) {
+            // You'll implement this later
+        }
+        
+        function checkIfAdmin(person) {
+            return person.admin === true;
+        }
+        
+        function checkIfStaff(person) {
+            return person.loggedIn === true;
+        }
+        
+        // Load saved orders
+        window.onload = function() {
+            reloadOrders();
+        }
+        
+        function reloadOrders() {
+            $('#orders-container').empty();
+            let savedOrders = JSON.parse(localStorage.getItem('SavedOrders')) || [];
+            savedOrders.forEach(function(order) {
+                if (order && order.id && order.name && order.deliverTo && order.deliverFrom && order.additionalInfo && order.time) {
+                    let updatedOrder = updateOrder(order.name, order.deliverTo, order.deliverFrom, order.additionalInfo, order.id, order.time, order.status, order.price);
+                    $('#orders-container').append(updatedOrder.html);
+                } else {
+                    console.warn('Skipping invalid order:', order);
+                }
+            });
+        }
+        
+        function updateOrder(na, dt, df, ain, ID, t, s, p) {
+            const deleteButtonClass = checkIfAdmin(currentUser) ? 'admin-visible' : '';
+            const staffVisibleClass = checkIfStaff(currentUser) ? 'staff-visible' : '';
+            let orderHTMLpt2;
+            let orderCSS
+            
+            switch (s) {
+                case "accepted":
+                    orderHTMLpt2 = `<b>Price: $${p}.</b> Pay here: ${denisonDashVenmo} <button class="toggle-order-status ${staffVisibleClass}" data-order-id="${ID}" data-next-status="paid">Mark as paid</button>`;
+                    orderCSS = `<style>#${ID} {background: #f7d86f}</style>`
+                    break;
+                case "paid":
+                    orderHTMLpt2 = `<b>Price: $${p}.</b> Order has been paid and is out for delivery. <button class="toggle-order-status ${staffVisibleClass}" data-order-id="${ID}" data-next-status="completed">Mark as delivered</button>`;
+                    orderCSS = `<style>#${ID} {background: #75ac69}</style>`
+                    break;
+                case "completed":
+                    orderHTMLpt2 = `<b>Price: $${p}.</b> Order has been completed.`;
+                    orderCSS = `<style>#${ID} {background: #6bb2f0}</style>`
+                    break;
+                default:
+                    orderHTMLpt2 = `<label class="accept-txt ${staffVisibleClass}"><b>Price: $</b> <input id="${ID}-price" type="number" step="0.01"></label>
+                    <button class="accept-btn ${staffVisibleClass}" data-order-id="${ID}">Accept</button>`;
+                    orderCSS = `<style>#${ID} {background: pink}</style>`
+            }
+            
+            return {
+                name: na,
+                deliverTo: dt,
+                deliverFrom: df,
+                additionalInfo: ain,
+                id: ID,
+                time: t,
+                html: `<br>
+                        <div id="${ID}">
+                        <button class="delete-btn ${deleteButtonClass}" data-order-id="${ID}">Delete</button>
+                        Order for <b><span>${na}</span></b>, deliver to <b><span>${dt}</span></b> from <b><span>${df}</span></b>.
+                        Additional information: <b><span>${ain}</span></b>.
+                        Order made at ${t}.
+                        ${orderHTMLpt2}
+                        ${orderCSS}
+                    </div>`,
+                status: s,
+                price: p,
+            };
+        }
+        
+        function createOrder(na, dt, df, ain) {
+            totalOrderIndex += 1;
+            localStorage.setItem('totalOrderIndex', totalOrderIndex);
+            let orderId = `order-${totalOrderIndex}`;
+            
+            let currentTime = new Date();
+            let dateTimeString = currentTime.toString();
+            
+            const deleteButtonClass = checkIfAdmin(currentUser) ? 'admin-visible' : '';
+            const staffVisibleClass = checkIfStaff(currentUser) ? 'staff-visible' : '';
+            let orderCSS = `<style>#${orderId}{background: pink}</style>`
+            return {
+                name: na,
+                deliverTo: dt,
+                deliverFrom: df,
+                additionalInfo: ain,
+                id: orderId,
+                time: dateTimeString,
+                html: `${orderCSS}
+                        <br>
+                        <div id="${orderId}">
+                        <button class="delete-btn ${deleteButtonClass}" data-order-id="${orderId}">Delete</button>
+                        Order for <b><span>${na}</span></b>, deliver to <b><span>${dt}</span></b> from <b><span>${df}</span></b>.
+                        Additional information: <b><span>${ain}</span></b>.
+                        Order made at ${dateTimeString}.
+                        <label class="accept-txt ${staffVisibleClass}"><b>Price: $</b> <input id="${orderId}-price" type="number" step="0.01"></label>
+                        <button class="accept-btn ${staffVisibleClass}" data-order-id="${orderId}">Accept</button>
+                    </div>`,
+                removed: false,
+                status: "pending",
+                price: "",
+            };
+        }
+        
+        async function press2order() {
+            let na = document.getElementById('name').value;
+            let dt = document.getElementById('deliver-to').value;
+            let df = document.getElementById('deliver-from').value;
+            let ain = document.getElementById('additional-info').value;
+            
+            if (!na || !dt || !df || !ain) {
+                alert('Please fill in Name, Deliver To, and Deliver From, and additional information fields. See the instructions for order guidelines.');
+                return;
+            }
+            try {
+                const response = await fetch('http://YOUR_SERVER_IP:3151/api/orders/validate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        name: na,
+                        deliverTo: dt,
+                        deliverFrom: df,
+                        additionalInfo: ain
+                    })
+                });
+            
+            
+                let data = await response.json()
+                if (data.allowed) {
+                    let orderObj = createOrder(na, dt, df, ain);
+                    if (orderObj && orderObj.id && orderObj.html) {
+                        let savedOrders = JSON.parse(localStorage.getItem('SavedOrders')) || [];
+                        savedOrders.push(orderObj);
+                        localStorage.setItem('SavedOrders', JSON.stringify(savedOrders));
+                        $('#orders-container').append(orderObj.html);
+                        
+                        // Clear form
+                        document.getElementById('name').value = '';
+                        document.getElementById('deliver-to').value = '';
+                        document.getElementById('deliver-from').value = '';
+                        document.getElementById('additional-info').value = '';
+                    }
+                }
+            } catch {
+                console.log("Server Error")
+                alert("Failed to reach server. Please try again later.")
+            }
+        }
+        
+        function getOrderIndex(orderId) {
+            let orderDataBase = JSON.parse(localStorage.getItem('SavedOrders')) || [];
+            for (let i = 0; i < orderDataBase.length; i++) {
+                if (orderId == orderDataBase[i].id) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+        
+        // Accept button handler
+        $(document).on('click', '.accept-btn', function() {
+            if (!checkIfStaff(currentUser)) {
+                alert('You do not have permission to accept orders.');
+                return;
+            }
+            
+            let orderId = $(this).data('order-id');
+            let priceInput = document.getElementById(orderId + '-price');
+            let newPrice = parseFloat(priceInput.value);
+            
+            if (isNaN(newPrice) || newPrice <= 0) {
+                alert('Please enter a valid price.');
+                return;
+            }
+            
+            let savedOrders = JSON.parse(localStorage.getItem('SavedOrders')) || [];
+            let orderIndex = getOrderIndex(orderId);
+            
+            if (orderIndex !== -1) {
+                let order = savedOrders[orderIndex];
+                let updatedOrder = updateOrder(
+                    order.name, 
+                    order.deliverTo, 
+                    order.deliverFrom, 
+                    order.additionalInfo, 
+                    order.id, 
+                    order.time, 
+                    "accepted",
+                    newPrice.toFixed(2)
+                );
+                savedOrders[orderIndex] = updatedOrder;
+                localStorage.setItem('SavedOrders', JSON.stringify(savedOrders));
+                reloadOrders();
+            }
+        });
+        
+        // Toggle order status handler (paid/completed)
+        $(document).on('click', '.toggle-order-status', function() {
+            if (!checkIfStaff(currentUser)) {
+                alert('You do not have permission to update order status.');
+                return;
+            }
+            
+            let orderId = $(this).data('order-id');
+            let nextStatus = $(this).data('next-status');
+            
+            let savedOrders = JSON.parse(localStorage.getItem('SavedOrders')) || [];
+            let orderIndex = getOrderIndex(orderId);
+            
+            if (orderIndex !== -1) {
+                let order = savedOrders[orderIndex];
+                let updatedOrder = updateOrder(
+                    order.name, 
+                    order.deliverTo, 
+                    order.deliverFrom, 
+                    order.additionalInfo, 
+                    order.id, 
+                    order.time, 
+                    nextStatus,
+                    order.price
+                );
+                savedOrders[orderIndex] = updatedOrder;
+                localStorage.setItem('SavedOrders', JSON.stringify(savedOrders));
+                reloadOrders();
+            }
+        });
+        
+        // Delete handler
+        $(document).on('click', '.delete-btn', function() {
+            if (!checkIfAdmin(currentUser)) {
+                alert('You do not have permission to delete orders.');
+                return;
+            }
+            
+            if (!confirm('Are you sure you want to delete this order?')) {
+                return;
+            }
+            
+            let orderId = $(this).data('order-id');
+            $('#' + orderId).remove();
+            
+            let savedOrders = JSON.parse(localStorage.getItem('SavedOrders')) || [];
+            savedOrders = savedOrders.filter(order => order.id !== orderId);
+            localStorage.setItem('SavedOrders', JSON.stringify(savedOrders));
+        });
+        
+        // Uncomment to clear all orders (for testing)
+        //localStorage.removeItem('SavedOrders');
+        //localStorage.removeItem('totalOrderIndex');
+    </script>
+</body>
+</html>
